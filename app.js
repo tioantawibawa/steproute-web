@@ -49,7 +49,8 @@
     { name: 'Monas', at: [-6.1753924, 106.8271528] }
   ];
   const PRESETS = { steps: [5000, 7000, 10000, 15000], km: [3, 5, 8, 10] };
-  const st = { start: PLACES[0].at, startName: PLACES[0].name, brg: 90, last: null };
+  const st = { start: PLACES[0].at, startName: PLACES[0].name, brg: 90, last: null, mode: 'auto', man: { pts: [] } };
+  const MAXPTS = 10;
   const store = {
     get(k, d) { try { const v = localStorage.getItem('rute-langkah.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem('rute-langkah.' + k, JSON.stringify(v)); } catch {} }
@@ -73,18 +74,32 @@
     .on('tileerror', () => { if (!tilesSeen) $('map').classList.add('notiles'); })
     .addTo(map);
   const icon = cls => L.divIcon({ className: '', html: '<div class="' + cls + '"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
-  const startMk = L.marker(st.start, { icon: icon('pin'), keyboard: false }).addTo(map);
+  const startMk = L.marker(st.start, { icon: icon('pin'), keyboard: false, draggable: true }).addTo(map);
+  startMk.on('dragend', () => { const p = startMk.getLatLng(); setStart([p.lat, p.lng]); generate(false); });
   const layer = L.layerGroup().addTo(map);
+  const manLayer = L.layerGroup().addTo(map);
+  const numIcon = n => L.divIcon({ className: '', html: '<div class="num">' + n + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
   const ro = new ResizeObserver(() => map.invalidateSize());
   ro.observe($('map'));
 
   const setStart = (at, name) => {
     st.start = at; st.startName = name || (at[0].toFixed(5) + ', ' + at[1].toFixed(5));
     startMk.setLatLng(at);
+    if (st.mode === 'manual') { if (st.man.pts.length) st.man.pts[0] = at; else st.man.pts = [at]; }
     $('startLbl').textContent = 'Mulai dari: ' + st.startName;
     document.querySelectorAll('#places button').forEach(b => b.classList.toggle('on', b.textContent === name));
   };
-  map.on('click', e => { setStart([e.latlng.lat, e.latlng.lng]); generate(false); });
+  map.on('click', e => {
+    const at = [e.latlng.lat, e.latlng.lng];
+    if (st.mode === 'manual') {
+      if (st.man.pts.length >= MAXPTS) { note('Maksimal ' + MAXPTS + ' titik, supaya rutenya tetap bisa dibuka di Google Maps.'); return; }
+      st.man.pts.push(at);
+      if (st.man.pts.length === 1) setStart(at);
+      computeManual();
+      return;
+    }
+    setStart(at); generate(false);
+  });
 
   // ---------- UI builders ----------
   const drawPresets = () => {
@@ -121,24 +136,105 @@
   const render = r => {
     layer.clearLayers();
     L.polyline(r.line, { color: '#ff4d1a', weight: 6, opacity: .9, dashArray: r.routed ? null : '10 8' }).addTo(layer);
-    r.pts.slice(1, -1).forEach(p => L.marker(p, { icon: icon('wp'), keyboard: false }).addTo(layer));
-    if (r.type === 'one') L.marker(r.pts[r.pts.length - 1], { icon: icon('pin end'), keyboard: false }).addTo(layer);
-    map.fitBounds(L.latLngBounds(r.line.concat([st.start])), { padding: [30, 30] });
+    if (r.type !== 'manual') {
+      // generated points can be dragged: that turns the route into your own points
+      const drag = (p, j, cls) => L.marker(p, { icon: icon(cls), keyboard: false, draggable: true })
+        .on('dragend', e => { const q = r.pts.slice(), ll = e.target.getLatLng(); q[j] = [ll.lat, ll.lng]; toManual(q, r.type); })
+        .addTo(layer);
+      r.pts.slice(1, -1).forEach((p, i) => drag(p, i + 1, 'wp'));
+      if (r.type === 'one') drag(r.pts[r.pts.length - 1], r.pts.length - 1, 'pin end');
+      map.fitBounds(L.latLngBounds(r.line.concat([st.start])), { padding: [30, 30] });
+    }
     const steps = Math.round(r.dist / stride());
     $('sKm').textContent = (r.dist / 1000).toFixed(2).replace('.', ',');
     $('sSteps').textContent = fmt(Math.round(steps / 10) * 10);
     $('sMin').textContent = fmt(Math.round(r.dist / 1000 / 4.8 * 60));
     $('gm').href = gmUrl(r.pts);
     $('out').hidden = false;
-    $('cal').hidden = r.routed;
+    $('cal').hidden = r.routed || r.type === 'manual';
+    $('goal').textContent = r.type === 'manual' ? goalText(r.dist) : '';
+    if (r.type === 'manual') { note(r.routed ? 'Rute mengikuti jalan melewati titik-titikmu. Geser titik untuk mengubahnya.' : 'Garis putus-putus adalah perkiraan: jalannya diatur Google Maps saat dibuka.'); return; }
     note(r.routed
       ? 'Rute mengikuti jalan dan jalur pejalan kaki. Klik peta untuk memindahkan titik mulai.'
       : 'Garis putus-putus adalah perkiraan: jalannya diatur Google Maps saat dibuka. Kalau jarak di Google Maps meleset, masukkan angkanya di bawah supaya rutenya disesuaikan.');
   };
 
+  // ---------- your own points ----------
+  const goalText = d => {
+    const T = targetM(); if (!(T > 0)) return '';
+    const diff = d - T, km = x => (Math.abs(x) / 1000).toFixed(2).replace('.', ',');
+    const word = Math.abs(diff) < T * 0.03 ? 'sudah pas dengan' : diff < 0 ? 'kurang ' + km(diff) + ' km dari' : 'lebih ' + km(diff) + ' km dari';
+    return 'Rute ini ' + word + ' target ' + km(T) + ' km (' + fmt(Math.round(T / stride() / 10) * 10) + ' langkah).';
+  };
+  const manualPts = () => { const p = st.man.pts.slice(); if ($('loopBack').checked && p.length >= 2) p.push(p[0]); return p; };
+  const drawManual = () => {
+    manLayer.clearLayers();
+    const p = st.man.pts, loop = $('loopBack').checked, n = p.length;
+    p.forEach((at, i) => {
+      const end = i === n - 1 && i > 0 && !loop;
+      L.marker(at, { icon: i === 0 ? icon('pin') : end ? icon('pin end') : numIcon(i), keyboard: false, draggable: true })
+        .on('dragend', e => { const ll = e.target.getLatLng(); st.man.pts[i] = [ll.lat, ll.lng]; if (i === 0) setStart(st.man.pts[0]); computeManual(); })
+        .addTo(manLayer);
+    });
+    const lbl = i => i === 0 ? 'Awal' : (i === n - 1 && !loop) ? 'Akhir' : 'Titik ' + i;
+    $('ptList').innerHTML = p.map((at, i) => '<li><b>' + lbl(i) + '</b><span>' + at[0].toFixed(5) + ', ' + at[1].toFixed(5) + '</span><button type="button" data-i="' + i + '" aria-label="Hapus ' + lbl(i) + '">×</button></li>').join('')
+      + (loop && n >= 2 ? '<li><b>Akhir</b><span>Kembali ke titik awal</span></li>' : '');
+  };
+  const clearOut = msg => {
+    layer.clearLayers(); st.last = null; $('out').hidden = true; $('goal').textContent = '';
+    ['sKm', 'sSteps', 'sMin'].forEach(id => { $(id).textContent = '–'; });
+    note(msg);
+  };
+  const computeManual = async () => {
+    drawManual();
+    const pts = manualPts();
+    if (pts.length < 2) { busy++; clearOut(pts.length ? 'Ketuk peta untuk menambah titik berikutnya.' : 'Ketuk peta untuk memasang titik awal.'); return; }
+    const job = ++busy;
+    let r = null;
+    if (routerOk) {
+      try { const x = await route(pts); r = { pts, line: x.line, dist: x.dist, routed: true, type: 'manual' }; }
+      catch { routerOk = false; }
+    }
+    if (job !== busy || st.mode !== 'manual') return;
+    if (!r) r = { pts, line: pts, dist: length(pts) * 1.25, routed: false, type: 'manual', straight: length(pts) };
+    st.last = r; render(r);
+  };
+  const setMode = m => {
+    st.mode = m;
+    document.querySelectorAll('.auto').forEach(el => { el.hidden = m === 'manual'; });
+    $('manBox').hidden = m !== 'manual';
+    if (m === 'manual') {
+      map.removeLayer(startMk);
+      if (!st.man.pts.length) st.man.pts = [st.start];
+      computeManual();
+    } else {
+      manLayer.clearLayers(); startMk.addTo(map);
+      if (st.man.pts.length) setStart(st.man.pts[0]);
+      generate(false);
+    }
+  };
+  const toManual = (pts, type) => {
+    const p = pts.slice(), loop = type !== 'one';
+    if (loop) p.pop();
+    st.man.pts = p; $('loopBack').checked = loop; $('mMan').checked = true;
+    setMode('manual');
+  };
+  document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => setMode(val('mode'))));
+  $('loopBack').addEventListener('change', computeManual);
+  $('undoPt').addEventListener('click', () => { st.man.pts.pop(); computeManual(); });
+  $('clearPts').addEventListener('click', () => { st.man.pts = []; computeManual(); });
+  $('ptList').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    st.man.pts.splice(+b.dataset.i, 1);
+    if (st.man.pts.length) setStart(st.man.pts[0]);
+    computeManual();
+  });
+  $('target').addEventListener('input', () => { if (st.mode === 'manual' && st.last) $('goal').textContent = goalText(st.last.dist); });
+
   // ---------- generate ----------
   let busy = 0;
   const generate = async newDir => {
+    if (st.mode === 'manual') return computeManual();
     const T = targetM();
     if (T < 300) { note('Targetnya terlalu kecil. Coba minimal 500 langkah atau 0,5 km.'); return; }
     if (T > 60000) { note('Targetnya terlalu jauh untuk satu rute. Coba di bawah 60 km.'); return; }

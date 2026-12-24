@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rute langkah</title>
-<meta name="claude:search" content="Perencana rute jalan kaki dari target langkah atau jarak. Pilih titik mulai, pilih jenis rute (memutar, pulang-pergi, atau satu arah), lalu halaman menggambar rute di peta, menghitung jarak, langkah dan waktu, dan membuka rutenya di Google Maps. Mirip aplikasi step route planner dan pembuat rute lari atau jalan pagi.">
+<meta name="claude:search" content="Perencana rute jalan kaki dari target langkah atau jarak. Pilih titik mulai, pilih jenis rute (memutar, pulang-pergi, atau satu arah) atau atur sendiri titik awal, titik antara dan titik akhir di peta, lalu halaman menggambar rute di peta, menghitung jarak, langkah dan waktu, dan membuka rutenya di Google Maps. Mirip aplikasi step route planner dan pembuat rute lari atau jalan pagi.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap">
@@ -27,9 +27,26 @@
       <div><b id="sMin">–</b><span>menit</span></div>
     </div>
     <p class="note" id="note">Klik peta untuk memindahkan titik mulai.</p>
+    <p class="goal" id="goal"></p>
   </section>
 
   <form class="panel" id="form" autocomplete="off">
+    <div class="seg" role="radiogroup" aria-label="Cara membuat rute">
+      <input type="radio" name="mode" id="mAuto" value="auto" checked><label for="mAuto">Otomatis dari target</label>
+      <input type="radio" name="mode" id="mMan" value="manual"><label for="mMan">Atur titik sendiri</label>
+    </div>
+
+    <fieldset class="manual" id="manBox" hidden>
+      <legend>Titik rute</legend>
+      <p class="tiny">Ketuk peta untuk menambah titik: yang pertama jadi titik awal, yang terakhir jadi titik akhir. Geser titik di peta untuk memindahkannya.</p>
+      <ol class="plist" id="ptList"></ol>
+      <label class="check"><input type="checkbox" id="loopBack" checked> Kembali ke titik awal</label>
+      <div class="row2">
+        <button type="button" class="ghost" id="undoPt">Hapus titik terakhir</button>
+        <button type="button" class="ghost" id="clearPts">Hapus semua</button>
+      </div>
+    </fieldset>
+
     <fieldset>
       <legend>Target</legend>
       <div class="seg" role="radiogroup" aria-label="Satuan target">
@@ -43,7 +60,7 @@
       <div class="chips" id="presets"></div>
     </fieldset>
 
-    <fieldset>
+    <fieldset class="auto">
       <legend>Jenis rute</legend>
       <div class="seg three" role="radiogroup" aria-label="Jenis rute">
         <input type="radio" name="type" id="tLoop" value="loop" checked><label for="tLoop">Memutar</label>
@@ -78,12 +95,12 @@
       <p class="tiny" id="strideLbl"></p>
     </details>
 
-    <button type="submit" class="go" id="go">Buat rute</button>
+    <button type="submit" class="go auto" id="go">Buat rute</button>
 
     <div class="out" id="out" hidden>
       <a class="gm" id="gm" href="#" target="_blank" rel="noopener">Buka di Google Maps</a>
       <div class="row2">
-        <button type="button" class="ghost" id="again">Rute lain</button>
+        <button type="button" class="ghost auto" id="again">Rute lain</button>
         <button type="button" class="ghost" id="gpx">Unduh GPX</button>
       </div>
       <div class="cal" id="cal" hidden>

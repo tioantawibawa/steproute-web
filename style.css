@@ -45,7 +45,7 @@ button{font:inherit}
 .go:disabled{opacity:.6;cursor:progress}
 .out{display:flex;flex-direction:column;gap:10px}
 .gm{display:flex;align-items:center;justify-content:center;background:var(--blue);color:light-dark(#fff,#0f1216);text-decoration:none;font-weight:700;border-radius:12px;min-height:52px;font-size:18px}
-.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
 .cal{background:var(--card);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
 .tiny{font-size:13px;color:var(--mute);margin:0}
 details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
@@ -55,3 +55,14 @@ details input{margin-top:4px}
 .pin.end{background:#111418;box-shadow:0 0 0 2px #111418}
 .wp{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--blue)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.plist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;counter-reset:p}
+.plist li{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:6px 6px 6px 12px}
+.plist li span{flex:1;font-size:14px}
+.plist li b{font:700 16px/1 "Barlow Condensed",sans-serif;color:var(--acc);min-width:44px}
+.plist li button{border:0;background:transparent;color:var(--mute);font-size:22px;line-height:1;width:44px;height:40px;cursor:pointer;border-radius:8px}
+.plist li button:hover{color:var(--acc)}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.check input{width:22px;height:22px;accent-color:var(--acc)}
+.goal{margin:0;font-weight:600}
+.num{width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--blue);color:#0b3d91;font:700 13px/20px Barlow,sans-serif;text-align:center}
+.leaflet-marker-draggable{cursor:grab}
