@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rute langkah</title>
+<meta name="claude:search" content="Perencana rute jalan kaki dari target langkah atau jarak. Pilih titik mulai, pilih jenis rute (memutar, pulang-pergi, atau satu arah), lalu halaman menggambar rute di peta, menghitung jarak, langkah dan waktu, dan membuka rutenya di Google Maps. Mirip aplikasi step route planner dan pembuat rute lari atau jalan pagi.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Rute langkah</h1>
+    <p>Tentukan target langkah atau jarak, pilih titik mulai, dan dapatkan rute jalan kaki yang bisa langsung dibuka di Google Maps.</p>
+  </div>
+</header>
+
+<main class="wrap app">
+  <section class="mapbox">
+    <div id="map" aria-label="Peta rute"></div>
+    <div class="stats" id="stats">
+      <div><b id="sKm">–</b><span>km</span></div>
+      <div><b id="sSteps">–</b><span>langkah</span></div>
+      <div><b id="sMin">–</b><span>menit</span></div>
+    </div>
+    <p class="note" id="note">Klik peta untuk memindahkan titik mulai.</p>
+  </section>
+
+  <form class="panel" id="form" autocomplete="off">
+    <fieldset>
+      <legend>Target</legend>
+      <div class="seg" role="radiogroup" aria-label="Satuan target">
+        <input type="radio" name="unit" id="uSteps" value="steps" checked><label for="uSteps">Langkah</label>
+        <input type="radio" name="unit" id="uKm" value="km"><label for="uKm">Kilometer</label>
+      </div>
+      <div class="row">
+        <input type="number" id="target" inputmode="decimal" min="0.5" step="any" value="7000" aria-label="Nilai target">
+        <span class="unit" id="unitLbl">langkah</span>
+      </div>
+      <div class="chips" id="presets"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Jenis rute</legend>
+      <div class="seg three" role="radiogroup" aria-label="Jenis rute">
+        <input type="radio" name="type" id="tLoop" value="loop" checked><label for="tLoop">Memutar</label>
+        <input type="radio" name="type" id="tBack" value="back"><label for="tBack">Pulang-pergi</label>
+        <input type="radio" name="type" id="tOne" value="one"><label for="tOne">Satu arah</label>
+      </div>
+      <label class="lbl" for="dir">Arah awal</label>
+      <select id="dir">
+        <option value="rand">Acak</option>
+        <option value="0">Utara</option><option value="45">Timur laut</option>
+        <option value="90">Timur</option><option value="135">Tenggara</option>
+        <option value="180">Selatan</option><option value="225">Barat daya</option>
+        <option value="270">Barat</option><option value="315">Barat laut</option>
+      </select>
+    </fieldset>
+
+    <fieldset>
+      <legend>Titik mulai</legend>
+      <div class="chips" id="places"></div>
+      <div class="row">
+        <input type="text" id="q" placeholder="Cari tempat, atau tempel koordinat / link Google Maps" aria-label="Cari titik mulai">
+        <button type="button" id="qBtn" class="ghost">Cari</button>
+      </div>
+      <button type="button" id="locBtn" class="ghost wide">Pakai lokasi saya</button>
+      <p class="tiny" id="startLbl"></p>
+    </fieldset>
+
+    <details>
+      <summary>Pengaturan langkah</summary>
+      <label class="lbl" for="height">Tinggi badan (cm)</label>
+      <input type="number" id="height" min="100" max="230" value="165" inputmode="numeric">
+      <p class="tiny" id="strideLbl"></p>
+    </details>
+
+    <button type="submit" class="go" id="go">Buat rute</button>
+
+    <div class="out" id="out" hidden>
+      <a class="gm" id="gm" href="#" target="_blank" rel="noopener">Buka di Google Maps</a>
+      <div class="row2">
+        <button type="button" class="ghost" id="again">Rute lain</button>
+        <button type="button" class="ghost" id="gpx">Unduh GPX</button>
+      </div>
+      <div class="cal" id="cal" hidden>
+        <label class="lbl" for="real">Jarak yang ditunjukkan Google Maps (km)</label>
+        <div class="row">
+          <input type="number" id="real" step="0.01" min="0.1" inputmode="decimal" placeholder="mis. 5,6">
+          <button type="button" class="ghost" id="fit">Sesuaikan</button>
+        </div>
+        <p class="tiny">Rute akan diperkecil atau diperbesar supaya pas dengan target, dan ukurannya diingat untuk rute berikutnya.</p>
+      </div>
+    </div>
+  </form>
+</main>
+
+<footer class="wrap foot">
+  <p>Peta © kontributor OpenStreetMap. Rute jalan dihitung oleh layanan routing OSRM (FOSSGIS) bila tersedia. Langkah = jarak ÷ panjang langkah (tinggi × 0,413).</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
